@@ -1,0 +1,70 @@
+{
+   "formid": "weld_inspection_form",
+   "formname": "Weld Inspection Form",
+   "formversion": "1",
+   "color": "",
+   "textcolor": "",
+   "icon": "",
+   "initialization": "",
+   "previewdata": "{\n\t\"WeldPhoto\": \"\",\n\t\"QualityScore\": \"8\",\n\t\"Assessment\": \"The weld appears uniform and well-executed.\",\n\t\"Defects\": \"Minor surface imperfections noted.\",\n\t\"InspectionNotes\": \"Overall, the weld meets quality standards.\"\n}",
+   "headingtemplate": "",
+   "listingtemplate": "",
+   "printingtemplate": "",
+   "metadata": "\n\n\n\n\nON *button_AnalyzeWeld\n\n    ' Check that a photograph has been supplied\n\n    if !#WeldPhoto\n        msgShowWarning(\"No Photo\", \"Please take a photograph first.\")\n        return\n    endif\n\n    ' Display progress message\n\n    msgShowProgress(\"AI Weld Inspection\", \"Analyzing weld photograph. Please wait...\")\n\n    ' Convert photograph to Base64\n\n    photoData = imageAsBase64(#WeldPhoto)\n\n    if !photoData\n        msgHideProgress()\n        msgShowWarning(\"Image Error\", \"Unable to encode the photograph.\")\n        return\n    endif\n\n    ' Extract MIME type and Base64 data\n\n    semicolonPos = indexOf(photoData, \";\")\n    commaPos = indexOf(photoData, \",\")\n\n    mimeType = substring(photoData, 5, semicolonPos)\n    base64Data = substring(photoData, commaPos + 1)\n\n    ' Construct the AI prompt\n\n    prompt = \"You are assisting with a visual weld quality inspection.\"\n\n    prompt = prompt & \" First determine whether the photograph contains a clearly identifiable weld that can be visually evaluated.\"\n\n    prompt = prompt & \" Evaluate bead consistency, uniformity, visible porosity, undercutting, spatter, visible cracks, burn-through, and overall visible workmanship.\"\n\n    prompt = prompt & \" Assign an integer visual quality score from 1 to 10, where 10 represents excellent visible workmanship and 1 represents very poor visible workmanship.\"\n\n    prompt = prompt & \" Classify the visual assessment as Acceptable Appearance, Needs Review, or Visible Defects.\"\n\n    prompt = prompt & \" Distinguish clearly visible defects from suspected defects.\"\n\n    prompt = prompt & \" Do not make unsupported conclusions about internal defects, penetration, structural integrity, or compliance with welding standards.\"\n\n    prompt = prompt & \" Return a single valid JSON object with the following properties:\"\n\n    prompt = prompt & \" weldDetected: Boolean indicating whether an identifiable weld can be evaluated.\"\n\n    prompt = prompt & \" qualityScore: Integer from 1 to 10, or 0 if the image cannot be evaluated.\"\n\n    prompt = prompt & \" assessment: A short visual assessment.\"\n\n    prompt = prompt & \" defects: A concise description of visible or suspected defects.\"\n\n    prompt = prompt & \" inspectionNotes: Professional inspection notes and recommendations for further review.\"\n\n    prompt = prompt & \" If the image cannot be evaluated, explain why in inspectionNotes.\"\n\n    prompt = prompt & \" Return only valid JSON. Do not include Markdown, code fences, or introductory text.\"\n\n    ' Send the photograph and prompt to Gemini\n\n    r = ajaxSendRequestFromServer(\"GeminiImage\", prompt, mimeType, base64Data)\n\n    ' Remove the progress message\n\n    msgHideProgress()\n\n    ' Check for request errors\n\n    if r.error\n        msgShowWarning(\"Request Error\", r.error)\n        return\n    endif\n\n    ' Parse the outer Gemini response\n\n    response = JSONparse(r.responseText)\n\n    if !isObj(response)\n        msgShowWarning(\"Response Error\", \"Gemini did not return a valid JSON response.\")\n        return\n    endif\n\n    ' Check for Gemini API errors\n\n    if isDefined(response.error)\n        msgShowWarning(\"Gemini Error\", response.error.message)\n        return\n    endif\n\n    ' Extract the AI-generated text\n\n    resultText = response.candidates[0].content.parts[0].text\n\n    if !resultText\n        msgShowWarning(\"Response Error\", \"Gemini did not return an inspection result.\")\n        return\n    endif\n\n    ' Remove Markdown code fences if present\n\n    if indexOf(resultText, \"```json\") == 0\n        resultText = substring(resultText, 7)\n    elseif indexOf(resultText, \"```\") == 0\n        resultText = substring(resultText, 3)\n    endif\n\n    fencePos = indexOf(resultText, \"```\")\n\n    if fencePos >= 0\n        resultText = substring(resultText, 0, fencePos)\n    endif\n\n    ' Parse the inspection results\n\n    inspection = JSONparse(resultText)\n\n    if !isObj(inspection)\n        msgShowWarning(\"Inspection Error\", resultText)\n        return\n    endif\n\n    ' Check whether a weld was detected\n\n    if !inspection.weldDetected\n        #QualityScore = \"\"\n        #Assessment = \"Unable to Evaluate\"\n        #Defects = \"\"\n        #InspectionNotes = inspection.inspectionNotes\n\n        msgShowWarning(\"Unable to Evaluate\", inspection.inspectionNotes)\n        return\n    endif\n\n    ' Validate the quality score\n\n    if !isNumber(inspection.qualityScore)\n        msgShowWarning(\"Inspection Error\", \"Gemini returned an invalid quality score.\")\n        return\n    endif\n\n    if inspection.qualityScore < 1\n        msgShowWarning(\"Inspection Error\", \"Quality score is outside the expected range.\")\n        return\n    endif\n\n    if inspection.qualityScore > 10\n        msgShowWarning(\"Inspection Error\", \"Quality score is outside the expected range.\")\n        return\n    endif\n\n    ' Populate the form fields\n\n    #QualityScore = inspection.qualityScore\n    #Assessment = inspection.assessment\n    #Defects = inspection.defects\n    #InspectionNotes = inspection.inspectionNotes\n\nENDON\n\nON *button_TestReturn\n\n    msgShowBasic(\"Test 1\", \"Before RETURN\")\n\n    return\n\n    msgShowBasic(\"Test 2\", \"After RETURN\")\n\nENDON",
+   "settings": "{\"generation\":2,\"usecustomcode\":\"Y\"}",
+   "initialstatusID": "",
+   "statusrolegroupID": "",
+   "cmds": [
+      {
+         "cmd": "heading",
+         "type": "groupwithspacer",
+         "text": "Weld Inspection Form",
+         "comment": "Main heading for the weld inspection form"
+      },
+      {
+         "cmd": "field",
+         "type": "photo",
+         "groupPath": "WeldPhoto",
+         "text": "Weld Photo",
+         "comment": "Photo of the weld being inspected"
+      },
+      {
+         "comment": "Score representing the quality of the weld on a scale from 1 to 10",
+         "cmd": "field",
+         "groupPath": "QualityScore",
+         "text": "Quality Score (1–10)",
+         "type": "integer",
+         "settings": {
+            "no1": true,
+            "no10": true
+         }
+      },
+      {
+         "cmd": "field",
+         "type": "text",
+         "groupPath": "Assessment",
+         "text": "Visual Assessment",
+         "comment": "Textual assessment of the weld's appearance"
+      },
+      {
+         "cmd": "field",
+         "type": "text",
+         "groupPath": "Defects",
+         "text": "Observed Defects",
+         "comment": "Description of any defects observed in the weld"
+      },
+      {
+         "cmd": "field",
+         "type": "text",
+         "groupPath": "InspectionNotes",
+         "text": "Inspection Notes",
+         "comment": "Additional notes regarding the inspection"
+      },
+      {
+         "cmd": "button",
+         "text": "Analyze Weld",
+         "name": "AnalyzeWeld",
+         "variant": "small"
+      }
+   ]
+}
