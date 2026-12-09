@@ -1,0 +1,64 @@
+
+{
+    "sendrequest": {
+        "templates": {
+            "GeminiText": {
+                "method": "POST",
+                "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+                "timeout": 60000,
+                "headers": [
+                    "Content-Type: application/json\n",
+                    "x-goog-api-key: ",
+                    {
+                        "type": "constant",
+                        "value": "GeminiAPIKey"
+                    }
+                ],
+                "body": [
+                    "{\"contents\":[{\"parts\":[{\"text\":\"",
+                    {
+                        "type": "arg",
+                        "value": 1,
+                        "filter": "jsescape"
+                    },
+                    "\"}]}]}"
+                ]
+            },
+            "GeminiImage": {
+                "method": "POST",
+                "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+                "timeout": 60000,
+                "headers": [
+                    "Content-Type: application/json\n",
+                    "x-goog-api-key: ",
+                    {
+                        "type": "constant",
+                        "value": "GeminiAPIKey"
+                    }
+                ],
+                "body": [
+                    "{\"contents\":[{\"parts\":[{\"text\":\"",
+                    {
+                        "type": "arg",
+                        "value": 1,
+                        "filter": "jsescape"
+                    },
+                    "\"},{\"inline_data\":{\"mime_type\":\"",
+                    {
+                        "type": "arg",
+                        "value": 2
+                    },
+                    "\",\"data\":\"",
+                    {
+                        "type": "arg",
+                        "value": 3
+                    },
+                    "\"}}]}]}"
+                ]
+            }
+        },
+        "constants": {
+            "GeminiAPIKey": "YOUR_API_KEY_HERE"
+        }
+    }
+}
