@@ -290,7 +290,7 @@ The prompt also instructs Gemini to distinguish visible defects from suspected d
 The following TPL statement calls the server-side request template:
 
 ```text
-r = ajaxSendRequestFromServer("GeminiImage", prompt, mimeType, base64Data)
+r = ajaxSendRequestFromServer("GeminiMedia", prompt, mimeType, base64Data)
 ```
 
 The first argument identifies the request template configured in Other Account Settings.
