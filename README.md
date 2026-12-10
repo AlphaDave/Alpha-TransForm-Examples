@@ -1,4 +1,3 @@
-
 # Alpha TransForm Examples
 
 A collection of practical application examples, reusable integrations, and programming techniques for Alpha TransForm.
@@ -38,6 +37,7 @@ Each application example is contained in its own directory under `examples`.
 | Example | Description |
 |---|---|
 | [AI-Powered Weld Inspection](examples/ai-weld-inspection/) | Analyze a photograph of a weld using Google Gemini and automatically populate inspection fields with a visual quality score, assessment, observed defects, and inspection notes. |
+| [AI-Powered Speech to Fields](examples/ai-speech-to-fields/) | Interpret spoken vehicle inspection observations using Google Gemini and automatically populate text, numeric, and button-list fields. Supports multiple recordings, preservation of existing data, appending inspection notes, and multilingual data collection. English and Spanish dictation have been successfully demonstrated, including translation of Spanish observations into English inspection notes. |
 
 Additional examples will be added as they become available.
 
@@ -49,7 +49,7 @@ These resources are designed to be application-independent, allowing developers 
 
 | Integration | Description |
 |---|---|
-| [Google Gemini](shared/gemini/) | Reusable server-side API request templates for sending text and images to Google Gemini and processing AI-generated responses in TPL. |
+| [Google Gemini](shared/gemini/) | Reusable server-side API request templates for sending text, images, and audio to Google Gemini and processing AI-generated responses in TPL. The `GeminiText` template handles text requests, while `GeminiMedia` handles media with accompanying text instructions. |
 
 ## Getting Started
 
@@ -77,10 +77,16 @@ Alpha-TransForm-Examples/
 ├── README.md
 │
 ├── examples/
-│   └── ai-weld-inspection/
+│   ├── ai-weld-inspection/
+│   │   ├── README.md
+│   │   ├── form-definition.json
+│   │   └── AnalyzeWeld.tpl
+│   │
+│   └── ai-speech-to-fields/
 │       ├── README.md
 │       ├── form-definition.json
-│       └── AnalyzeWeld.tpl
+│       ├── SpeechToFields.tpl
+│       └── sample-prompts.md
 │
 └── shared/
     └── gemini/
@@ -97,6 +103,7 @@ Each application example may include:
 | `README.md` | Installation instructions, technical explanations, and testing guidance. |
 | `form-definition.json` | Complete TransForm form definition, including fields, properties, and custom TPL code. |
 | `.tpl` files | Separate copies of the TPL source code for reference and study. |
+| `sample-prompts.md` | Sample dictation scripts or AI prompts, expected results, and suggested tests, where applicable. |
 | `sample-images/` | Sample photographs for testing image-based applications, where applicable. |
 | `sample-response.json` | An example response from an external service, where applicable. |
 | Additional resources | Any other files required to install, run, or understand the example. |
@@ -164,7 +171,7 @@ If the TransForm Form Filler is already open, refresh the form definitions so th
 
 Open the form in the TransForm Form Filler and follow the testing instructions provided in the example's README.
 
-Depending on the example, you may need to supply photographs, enter sample information, or configure access to an external service.
+Depending on the example, you may need to supply photographs, record spoken observations, enter sample information, or configure access to an external service.
 
 ## Examining and Modifying the TPL Code
 
@@ -199,6 +206,12 @@ As you work through the examples, you will encounter techniques such as:
 - Manipulating strings and processing JSON.
 - Displaying messages and progress indicators.
 - Encoding photographs for transmission to external services.
+- Recording audio using `recordAudio()` and working with Base64-encoded audio and MIME types.
+- Constructing AI prompts to extract structured information from images and audio.
+- Validating AI-generated JSON and handling common Markdown code fences.
+- Mapping AI-generated values to predefined button-list choices.
+- Preserving existing form values and appending notes across multiple recordings.
+- Collecting standardized data from spoken observations in different languages.
 - Making server-side API requests using `ajaxSendRequestFromServer()`.
 - Processing external service responses.
 - Automatically populating form fields with calculated or retrieved information.
@@ -218,6 +231,20 @@ For example, an application that uses artificial intelligence to evaluate a phot
 - Read equipment nameplates.
 - Inspect packaging and labeling.
 - Extract information from photographed documents.
+
+Similarly, the Speech to Fields example could be adapted to:
+
+- Record equipment maintenance observations and field service reports.
+- Collect manufacturing quality and safety inspection data.
+- Document delivery exceptions and inventory discrepancies.
+- Capture agricultural observations and property condition assessments.
+- Enable multilingual data collection using a common set of structured form fields.
+
+Unlike conventional speech-to-text, Speech to Fields interprets spoken observations and distributes the information across individual form fields. Users can provide additional observations or corrections in subsequent recordings without clearing unrelated information.
+
+English and Spanish input have been successfully demonstrated, including automatic translation of Spanish inspection notes into English. Other languages and mixed-language recordings should be tested before production use. If a particular output language is required, developers should explicitly specify it in the AI prompt and validate the results.
+
+Both AI examples use the same shared `GeminiMedia` request template, demonstrating how a single server-side integration can support image analysis and audio interpretation.
 
 In many cases, the underlying integration can remain unchanged while the form fields, instructions, and business logic are modified to suit a different application.
 
@@ -244,7 +271,7 @@ Never include actual API keys, passwords, or other sensitive credentials in publ
 
 Applications that communicate with external services may transmit collected information outside the TransForm platform.
 
-This information may include photographs, inspection records, transcribed speech, equipment information, or other business data.
+This information may include photographs, audio recordings, inspection records, transcribed or translated speech, equipment information, or other business data.
 
 Before adapting an example for production use, review the applicable:
 
@@ -262,7 +289,7 @@ Several examples in this repository demonstrate how artificial intelligence can 
 
 AI-generated results may be inaccurate, incomplete, or inconsistent.
 
-Applications should validate AI-generated information and provide appropriate opportunities for human review.
+Applications should validate AI-generated information and provide appropriate opportunities for human review. This includes reviewing information extracted from photographs and audio, as well as AI-generated translations and summaries.
 
 AI-generated assessments should not be used as the sole basis for consequential safety, engineering, medical, regulatory, or other professional decisions.
 
