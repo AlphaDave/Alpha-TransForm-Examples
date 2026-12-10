@@ -14,7 +14,7 @@ The supplied configuration includes two request templates:
 | Template | Purpose |
 |---|---|
 | `GeminiText` | Send text prompts to Gemini and receive generated responses. |
-| `GeminiImage` | Send a photograph and accompanying text instructions to Gemini for analysis. |
+| `GeminiMedia` | Send Base64-encoded media, such as a photograph or audio recording, with accompanying text instructions to Gemini for analysis. |
 
 These templates can be used for applications such as:
 
@@ -53,7 +53,7 @@ Google may impose usage limits or charge for API requests depending on your acco
 
 ## Installation
 
-The `account-settings.json` file in this directory contains the configuration for both the `GeminiText` and `GeminiImage` request templates.
+The `account-settings.json` file in this directory contains the configuration for both the `GeminiText` and `GeminiMedia` request templates.
 
 To install the templates:
 
@@ -99,7 +99,7 @@ The API endpoint is:
 https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
 ```
 
-Both text and image requests have been successfully tested using this model and endpoint.
+Text, image, and audio requests have been successfully tested using this model and endpoint.
 
 Google periodically introduces new models and retires older models. If the configured model becomes unavailable, update the endpoint in the request templates to use an available compatible model.
 
@@ -149,19 +149,19 @@ The text request template can be used to:
 
 The template does not need to be modified for each application. The desired behavior is controlled by the prompt supplied from TPL.
 
-## Request Template: GeminiImage
+## Request Template: GeminiMedia
 
-The `GeminiImage` template accepts a text prompt and a Base64-encoded image.
+The `GeminiMedia` template accepts a text prompt and Base64-encoded media, such as an image or audio recording.
 
-The prompt tells Gemini what to examine in the image and how to format its response.
+The prompt tells Gemini what to analyze in the supplied media and how to format its response.
 
 ### Arguments
 
 | Argument | Description |
 |---|---|
 | 1 | Text prompt containing instructions for Gemini. |
-| 2 | Image MIME type, such as `image/jpeg` or `image/png`. |
-| 3 | Base64-encoded image data, without the data URL prefix. |
+| 2 | Media MIME type, such as `image/jpeg`, `image/png`, or `audio/mp4`. |
+| 3 | Base64-encoded media data, without the data URL prefix. |
 
 ### Preparing an Image
 
@@ -203,12 +203,12 @@ Extracting the MIME type dynamically avoids having to assume that every photogra
 
 ### Sending the Image to Gemini
 
-Once the image has been prepared, call the `GeminiImage` request template:
+Once the image has been prepared, call the `GeminiMedia` request template:
 
 ```text
 prompt = "Describe what you see in this photograph."
 
-r = ajaxSendRequestFromServer("GeminiImage", prompt, mimeType, base64Data)
+r = ajaxSendRequestFromServer("GeminiMedia", prompt, mimeType, base64Data)
 
 if r.error
     msgShowWarning("Request Error", r.error)
@@ -221,6 +221,36 @@ msgShowWarning("Gemini Response", r.responseText)
 The same request template can be used to perform different types of image analysis simply by changing the prompt.
 
 For a complete working implementation, see the [AI-Powered Weld Inspection example](../../examples/ai-weld-inspection/README.md).
+
+### Recording and Sending Audio to Gemini
+
+The same `GeminiMedia` template can process audio directly, without a separate transcription service or changes to the request body.
+
+TPL provides the `recordAudio()` function to capture audio on the device. The returned object includes the recording state, MIME type, and Base64-encoded audio data.
+
+```text
+ainfo = recordAudio("Describe the condition of the vehicle")
+
+IF ainfo.state == "recorded"
+    prompt = "Transcribe this audio recording. Return only the spoken text."
+
+    msgShowProgress("Speech to Fields", "Processing your recording...")
+    r = ajaxSendRequestFromServer("GeminiMedia", prompt, ainfo.mimeType, ainfo.base64)
+    msgHideProgress()
+
+    IF r.error
+        msgShowBasic("Request Error", r.error)
+    ELSE
+        msgShowBasic("Gemini Response", r.responseText)
+    ENDIF
+ENDIF
+```
+
+Unlike `imageAsBase64()`, `recordAudio()` provides the MIME type and Base64 data separately, so no data URL parsing is required. Audio recorded as `audio/mp4` has been successfully tested.
+
+The prompt can also ask Gemini to interpret spoken observations and return structured JSON instead of a transcription. The Speech to Fields example uses this approach to populate text, numeric, and button list fields, preserve unmentioned values, and append inspection notes across multiple recordings.
+
+For a complete working implementation, see the [Speech to Fields example](../../examples/ai-speech-to-fields/README.md).
 
 ## Understanding the API Response
 
@@ -408,7 +438,7 @@ Possible causes include:
 - An unavailable or retired model.
 - Invalid request parameters.
 - Usage or rate limits.
-- Unsupported image formats.
+- Unsupported media formats.
 - Service availability issues.
 
 Applications should also account for unexpected response structures, missing values, and invalid AI-generated data.
@@ -452,7 +482,7 @@ This error was encountered during initial image analysis testing. A subsequent r
 
 Verify that:
 
-- The `GeminiImage` request template is installed.
+- The `GeminiMedia` request template is installed.
 - The photo field contains a valid image.
 - `imageAsBase64()` returns a valid data URL.
 - The MIME type is extracted correctly.
@@ -461,6 +491,19 @@ Verify that:
 - The configured Gemini model supports image input.
 
 Base64 encoding increases the size of binary image data by approximately 33 percent. Large photographs may therefore result in substantially larger API requests.
+
+### Text Requests Work but Audio Requests Fail
+
+Verify that:
+
+- The `GeminiMedia` request template is installed.
+- Microphone access is permitted on the device.
+- `recordAudio()` returns a state of `recorded`.
+- The MIME type and Base64 data are supplied using `ainfo.mimeType` and `ainfo.base64` in that order.
+- The configured Gemini model supports audio input.
+- The recording does not exceed applicable request size limits.
+
+Try a short recording to help isolate the problem.
 
 ### The Action Button Does Nothing
 
@@ -511,7 +554,7 @@ Depending on the application, additional controls may be appropriate to manage A
 
 Information supplied to these request templates is transmitted to Google Gemini for processing.
 
-This may include photographs, inspection records, equipment information, transcribed speech, or other business data.
+This may include photographs, audio recordings, inspection records, equipment information, transcribed speech, or other business data.
 
 Before using these templates in a production application, review:
 
@@ -560,6 +603,7 @@ This separation makes it possible to develop new AI-powered TransForm applicatio
 | Request mechanism | ajaxSendRequestFromServer() |
 | Text input | Successfully tested |
 | Image input | Successfully tested |
+| Audio input (`audio/mp4`) | Successfully tested |
 | Structured JSON response | Successfully tested |
 | Automatic form field population | Successfully tested |
 
@@ -579,12 +623,14 @@ Initial testing was performed in December 2026.
 - [Gemini API Documentation](https://ai.google.dev/gemini-api/docs)
 - [Gemini Models](https://ai.google.dev/gemini-api/docs/models)
 - [Gemini Image Understanding](https://ai.google.dev/gemini-api/docs/image-understanding)
+- [Gemini Audio Understanding](https://ai.google.dev/gemini-api/docs/audio)
 - [Gemini API Keys](https://ai.google.dev/gemini-api/docs/api-key)
 - [Google AI Studio](https://aistudio.google.com/)
 
 ### Application Examples
 
 - [AI-Powered Weld Inspection](../../examples/ai-weld-inspection/README.md)
+- [Speech to Fields](../../examples/ai-speech-to-fields/README.md)
 
 ---
 
