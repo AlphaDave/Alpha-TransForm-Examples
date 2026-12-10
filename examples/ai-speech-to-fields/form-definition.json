@@ -1,0 +1,246 @@
+{
+   "formid": "speechToFields",
+   "formname": "Speech to Fields",
+   "formversion": "1",
+   "color": "",
+   "textcolor": "",
+   "icon": "",
+   "initialization": "",
+   "previewdata": "{\n\t\"vehicleId\": \"ABC123\",\n\t\"mileage\": \"15000\",\n\t\"fuelLevel\": \"1/2\",\n\t\"leftFrontTire\": \"Pass\",\n\t\"rightFrontTire\": \"Pass\",\n\t\"leftRearTire\": \"Fail\",\n\t\"rightRearTire\": \"Pass\",\n\t\"headlights\": \"Pass\",\n\t\"brakeLights\": \"Pass\",\n\t\"oilWarningLight\": \"Off\",\n\t\"inspectionNotes\": \"All systems functional except left rear tire.\"\n}",
+   "headingtemplate": "",
+   "listingtemplate": "",
+   "printingtemplate": "",
+   "metadata": "\n\n\nON *button_SpeechToFields\n\n    ' Record the inspector's observations.\n\n    ainfo = recordAudio(\"Describe the condition of the vehicle\")\n\n    IF ainfo.state != \"recorded\"\n        return\n    ENDIF\n\n    ' Verify that audio data is available.\n\n    IF !ainfo.base64\n        msgShowBasic(\"No Audio\", \"No audio data was recorded. Please try again.\")\n        return\n    ENDIF\n\n    IF !ainfo.mimeType\n        msgShowBasic(\"Audio Error\", \"The audio format could not be determined.\")\n        return\n    ENDIF\n\n    ' Construct the Gemini prompt.\n\n    prompt = \"You are a vehicle inspection assistant. \"\n    prompt = prompt & \"Listen to the audio recording and extract the vehicle inspection information. \"\n    prompt = prompt & \"Return only a valid JSON object with the following properties: \"\n    prompt = prompt & \"vehicleId, mileage, fuelLevel, leftFrontTire, rightFrontTire, leftRearTire, rightRearTire, headlights, brakeLights, oilWarningLight, inspectionNotes. \"\n    prompt = prompt & \"Property names are case sensitive. \"\n    prompt = prompt & \"vehicleId must be a string. \"\n    prompt = prompt & \"mileage must be a number without commas. \"\n    prompt = prompt & \"fuelLevel must be Empty, 1/4, 1/2, 3/4, or Full. \"\n    prompt = prompt & \"Tire and exterior light conditions must be Pass, Fail, or N/A. \"\n    prompt = prompt & \"oilWarningLight must be On or Off. \"\n    prompt = prompt & \"inspectionNotes should summarize reported problems or additional observations. \"\n    prompt = prompt & \"Use null for information that was not provided. \"\n    prompt = prompt & \"Never assume an inspection item passes if it was not mentioned. \"\n    prompt = prompt & \"All choice values must match the specified spelling and capitalization exactly. \"\n    prompt = prompt & \"Do not include markdown, code fences, or explanatory text.\"\n\n    ' Send the recording to Gemini.\n\n    msgShowProgress(\"Speech to Fields\", \"Analyzing your recording...\")\n\n    r = ajaxSendRequestFromServer(\"GeminiMedia\", prompt, ainfo.mimeType, ainfo.base64)\n\n    msgHideProgress()\n\n    ' Check for request errors.\n\n    IF r.error\n        msgShowBasic(\"Request Error\", r.error)\n        return\n    ENDIF\n\n    IF r.status != 200\n        msgShowBasic(\"Gemini API Error\", r.responseText)\n        return\n    ENDIF\n\n    IF !r.responseText\n        msgShowBasic(\"Empty Response\", \"Gemini did not return a response.\")\n        return\n    ENDIF\n\n    ' Parse the outer Gemini response.\n\n    response = JSONparse(r.responseText)\n\n    IF !isObj(response)\n        msgShowBasic(\"Invalid Response\", \"The Gemini response could not be interpreted.\")\n        return\n    ENDIF\n\n    IF isDefined(response.error)\n        msgShowBasic(\"Gemini API Error\", r.responseText)\n        return\n    ENDIF\n\n    ' Validate the response structure.\n\n    IF !isArray(response.candidates)\n        msgShowBasic(\"Unexpected Response\", \"Gemini did not return any response candidates.\")\n        return\n    ENDIF\n\n    IF len(response.candidates) == 0\n        msgShowBasic(\"Unexpected Response\", \"Gemini did not return any response candidates.\")\n        return\n    ENDIF\n\n    candidate = response.candidates[0]\n\n    IF !isObj(candidate)\n        msgShowBasic(\"Unexpected Response\", \"The Gemini response candidate is invalid.\")\n        return\n    ENDIF\n\n    IF !isObj(candidate.content)\n        msgShowBasic(\"Unexpected Response\", \"Gemini did not return any generated content.\")\n        return\n    ENDIF\n\n    content = candidate.content\n\n    IF !isArray(content.parts)\n        msgShowBasic(\"Unexpected Response\", \"Gemini did not return any content parts.\")\n        return\n    ENDIF\n\n    IF len(content.parts) == 0\n        msgShowBasic(\"Unexpected Response\", \"Gemini returned empty content.\")\n        return\n    ENDIF\n\n    part = content.parts[0]\n\n    IF !isObj(part)\n        msgShowBasic(\"Unexpected Response\", \"The generated content is invalid.\")\n        return\n    ENDIF\n\n    IF !part.text\n        msgShowBasic(\"Empty Response\", \"Gemini did not return any generated text.\")\n        return\n    ENDIF\n\n    resultText = part.text\n\n    ' Remove optional Markdown code fences.\n\n    IF substring(resultText, 0, 7) == \"```json\"\n        resultText = substring(resultText, 7)\n    ELSE\n        IF substring(resultText, 0, 3) == \"```\"\n            resultText = substring(resultText, 3)\n        ENDIF\n    ENDIF\n\n    IF substring(resultText, -3) == \"```\"\n        resultText = substring(resultText, 0, len(resultText) - 3)\n    ENDIF\n\n    ' Parse the structured inspection results.\n\n    result = JSONparse(resultText)\n\n    IF !isObj(result)\n        msgShowBasic(\"Invalid Inspection Data\", \"Gemini did not return a valid inspection object. Please try again.\")\n        return\n    ENDIF\n\n    ' Update vehicle identification and mileage.\n\n    IF isDefined(result.vehicleId)\n        IF result.vehicleId != null\n            #vehicleId = result.vehicleId\n        ENDIF\n    ENDIF\n\n    IF isDefined(result.mileage)\n        IF result.mileage != null\n            IF isNumber(result.mileage)\n                IF result.mileage >= 0\n                    #mileage = result.mileage & \"\"\n                ENDIF\n            ENDIF\n        ENDIF\n    ENDIF\n\n    ' Update fuel level.\n\n    IF result.fuelLevel == \"Empty\"\n        #fuelLevel = \"Empty\"\n    ENDIF\n\n    IF result.fuelLevel == \"1/4\"\n        #fuelLevel = \"1/4\"\n    ENDIF\n\n    IF result.fuelLevel == \"1/2\"\n        #fuelLevel = \"1/2\"\n    ENDIF\n\n    IF result.fuelLevel == \"3/4\"\n        #fuelLevel = \"3/4\"\n    ENDIF\n\n    IF result.fuelLevel == \"Full\"\n        #fuelLevel = \"Full\"\n    ENDIF\n\n    ' Update left front tire condition.\n\n    IF result.leftFrontTire == \"Pass\"\n        #leftFrontTire = \"Pass\"\n    ENDIF\n\n    IF result.leftFrontTire == \"Fail\"\n        #leftFrontTire = \"Fail\"\n    ENDIF\n\n    IF result.leftFrontTire == \"N/A\"\n        #leftFrontTire = \"N/A\"\n    ENDIF\n\n    ' Update right front tire condition.\n\n    IF result.rightFrontTire == \"Pass\"\n        #rightFrontTire = \"Pass\"\n    ENDIF\n\n    IF result.rightFrontTire == \"Fail\"\n        #rightFrontTire = \"Fail\"\n    ENDIF\n\n    IF result.rightFrontTire == \"N/A\"\n        #rightFrontTire = \"N/A\"\n    ENDIF\n\n    ' Update left rear tire condition.\n\n    IF result.leftRearTire == \"Pass\"\n        #leftRearTire = \"Pass\"\n    ENDIF\n\n    IF result.leftRearTire == \"Fail\"\n        #leftRearTire = \"Fail\"\n    ENDIF\n\n    IF result.leftRearTire == \"N/A\"\n        #leftRearTire = \"N/A\"\n    ENDIF\n\n    ' Update right rear tire condition.\n\n    IF result.rightRearTire == \"Pass\"\n        #rightRearTire = \"Pass\"\n    ENDIF\n\n    IF result.rightRearTire == \"Fail\"\n        #rightRearTire = \"Fail\"\n    ENDIF\n\n    IF result.rightRearTire == \"N/A\"\n        #rightRearTire = \"N/A\"\n    ENDIF\n\n    ' Update headlights.\n\n    IF result.headlights == \"Pass\"\n        #headlights = \"Pass\"\n    ENDIF\n\n    IF result.headlights == \"Fail\"\n        #headlights = \"Fail\"\n    ENDIF\n\n    IF result.headlights == \"N/A\"\n        #headlights = \"N/A\"\n    ENDIF\n\n    ' Update brake lights.\n\n    IF result.brakeLights == \"Pass\"\n        #brakeLights = \"Pass\"\n    ENDIF\n\n    IF result.brakeLights == \"Fail\"\n        #brakeLights = \"Fail\"\n    ENDIF\n\n    IF result.brakeLights == \"N/A\"\n        #brakeLights = \"N/A\"\n    ENDIF\n\n    ' Update oil warning light.\n\n    IF result.oilWarningLight == \"On\"\n        #oilWarningLight = \"On\"\n    ENDIF\n\n    IF result.oilWarningLight == \"Off\"\n        #oilWarningLight = \"Off\"\n    ENDIF\n\n    ' Append additional inspection notes.\n\n    IF isDefined(result.inspectionNotes)\n        IF result.inspectionNotes != null\n            IF result.inspectionNotes != \"\"\n                IF #inspectionNotes\n                    #inspectionNotes = #inspectionNotes & \"; \" & result.inspectionNotes\n                ELSE\n                    #inspectionNotes = result.inspectionNotes\n                ENDIF\n            ENDIF\n        ENDIF\n    ENDIF\n\n    ' Remind the inspector to review the results.\n\n    msgShowBasic(\"Inspection Updated\", \"Please review the populated fields before submitting your inspection.\")\n\nENDON\n",
+   "settings": "{\"generation\":2,\"usecustomcode\":\"Y\"}",
+   "initialstatusID": "",
+   "statusrolegroupID": "",
+   "cmds": [
+      {
+         "cmd": "heading",
+         "type": "groupwithspacer",
+         "text": "Speech to Fields"
+      },
+      {
+         "cmd": "button",
+         "text": "Start Dictation",
+         "name": "SpeechToFields",
+         "variant": "small"
+      },
+      {
+         "cmd": "field",
+         "type": "text",
+         "groupPath": "vehicleId",
+         "text": "Vehicle ID",
+         "comment": "Unique identifier for the vehicle being inspected"
+      },
+      {
+         "cmd": "field",
+         "type": "number",
+         "groupPath": "mileage",
+         "text": "Mileage",
+         "comment": "Current mileage of the vehicle"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "fuelLevel",
+         "text": "Fuel Level",
+         "list": [
+            {
+               "text": "Empty",
+               "value": "Empty"
+            },
+            {
+               "text": "1/4",
+               "value": "1/4"
+            },
+            {
+               "text": "1/2",
+               "value": "1/2"
+            },
+            {
+               "text": "3/4",
+               "value": "3/4"
+            },
+            {
+               "text": "Full",
+               "value": "Full"
+            }
+         ],
+         "comment": "Current fuel level of the vehicle"
+      },
+      {
+         "cmd": "heading",
+         "type": "groupwithline",
+         "text": "Tire Inspection",
+         "comment": "Inspection results for each tire"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "leftFrontTire",
+         "text": "Left Front Tire",
+         "list": [
+            {
+               "text": "Pass",
+               "value": "Pass"
+            },
+            {
+               "text": "Fail",
+               "value": "Fail"
+            },
+            {
+               "text": "N/A",
+               "value": "N/A"
+            }
+         ],
+         "comment": "Condition of the left front tire"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "rightFrontTire",
+         "text": "Right Front Tire",
+         "list": [
+            {
+               "text": "Pass",
+               "value": "Pass"
+            },
+            {
+               "text": "Fail",
+               "value": "Fail"
+            },
+            {
+               "text": "N/A",
+               "value": "N/A"
+            }
+         ],
+         "comment": "Condition of the right front tire"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "leftRearTire",
+         "text": "Left Rear Tire",
+         "list": [
+            {
+               "text": "Pass",
+               "value": "Pass"
+            },
+            {
+               "text": "Fail",
+               "value": "Fail"
+            },
+            {
+               "text": "N/A",
+               "value": "N/A"
+            }
+         ],
+         "comment": "Condition of the left rear tire"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "rightRearTire",
+         "text": "Right Rear Tire",
+         "list": [
+            {
+               "text": "Pass",
+               "value": "Pass"
+            },
+            {
+               "text": "Fail",
+               "value": "Fail"
+            },
+            {
+               "text": "N/A",
+               "value": "N/A"
+            }
+         ],
+         "comment": "Condition of the right rear tire"
+      },
+      {
+         "cmd": "heading",
+         "type": "groupwithline",
+         "text": "Lights and Indicators",
+         "comment": "Inspection results for lights and indicators"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "headlights",
+         "text": "Headlights",
+         "list": [
+            {
+               "text": "Pass",
+               "value": "Pass"
+            },
+            {
+               "text": "Fail",
+               "value": "Fail"
+            },
+            {
+               "text": "N/A",
+               "value": "N/A"
+            }
+         ],
+         "comment": "Condition of the headlights"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "brakeLights",
+         "text": "Brake Lights",
+         "list": [
+            {
+               "text": "Pass",
+               "value": "Pass"
+            },
+            {
+               "text": "Fail",
+               "value": "Fail"
+            },
+            {
+               "text": "N/A",
+               "value": "N/A"
+            }
+         ],
+         "comment": "Condition of the brake lights"
+      },
+      {
+         "cmd": "field",
+         "type": "buttonlist",
+         "groupPath": "oilWarningLight",
+         "text": "Oil Warning Light",
+         "list": [
+            {
+               "text": "On",
+               "value": "On"
+            },
+            {
+               "text": "Off",
+               "value": "Off"
+            }
+         ],
+         "comment": "Status of the oil warning light"
+      },
+      {
+         "cmd": "heading",
+         "type": "groupwithspacer",
+         "text": "Notes",
+         "comment": "Additional notes regarding the inspection"
+      },
+      {
+         "cmd": "field",
+         "type": "text",
+         "groupPath": "inspectionNotes",
+         "text": "Inspection Notes",
+         "comment": "Any additional comments or observations"
+      },
+      {
+         "cmd": "changeStatus",
+         "target": "submitted",
+         "text": "Submit Inspection Report"
+      }
+   ]
+}
