@@ -1,4 +1,5 @@
-	
+ON *button_AnalyzeWeld
+
     ' Check that a photograph has been supplied
 
     if !#WeldPhoto
@@ -62,7 +63,7 @@
 
     ' Send the photograph and prompt to Gemini
 
-    r = ajaxSendRequestFromServer("GeminiImage", prompt, mimeType, base64Data)
+    r = ajaxSendRequestFromServer("GeminiMedia", prompt, mimeType, base64Data)
 
     ' Remove the progress message
 
@@ -159,4 +160,4 @@
     #Defects = inspection.defects
     #InspectionNotes = inspection.inspectionNotes
 
-
+ENDON
