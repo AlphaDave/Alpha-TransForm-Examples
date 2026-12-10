@@ -69,9 +69,9 @@ Follow the installation instructions in the [Google Gemini Integration README](.
 The shared Gemini configuration includes two server-side request templates:
 
 - `GeminiText` for text-based requests.
-- `GeminiImage` for requests containing an image and text instructions.
+- `GeminiMedia` for requests containing Base64-encoded media and text instructions. The same template has been tested with both images and audio.
 
-This example uses the `GeminiImage` template.
+This example uses the `GeminiMedia` template.
 
 If you have already installed the shared Gemini configuration for another TransForm example, you can skip this step. The Gemini request templates only need to be installed once per TransForm account.
 
@@ -485,7 +485,7 @@ If you have modified the supplied form definition, check that:
 Check that:
 
 - The shared Gemini configuration has been installed.
-- The `GeminiImage` request template exists in Other Account Settings.
+- The `GeminiMedia` request template exists in Other Account Settings.
 - The Gemini API key is valid.
 - The device has internet connectivity.
 - The configured Gemini model is available.
@@ -525,7 +525,7 @@ You can also modify the prompt to provide more specific inspection criteria.
 
 ## Adapting This Example
 
-The Gemini image request template is not specific to weld inspection.
+The `GeminiMedia` request template is not specific to weld inspection or image analysis. It is also used by the Speech to Fields example to process audio recordings.
 
 It can be reused in other TransForm applications by changing the prompt, the expected JSON response, and the destination form fields.
 
@@ -550,7 +550,7 @@ To adapt this example, you would typically:
 4. Update the TPL code that validates the response.
 5. Assign the returned values to the appropriate form fields.
 
-The underlying `GeminiImage` request template can remain unchanged.
+The underlying `GeminiMedia` request template can remain unchanged.
 
 The same general approach can also be used with other AI services that support image input and structured responses.
 
@@ -591,7 +591,7 @@ All AI-generated results should be reviewed by appropriately qualified personnel
 | API Method | generateContent |
 | Model | gemini-3.5-flash-lite |
 | Request Mechanism | ajaxSendRequestFromServer() |
-| Request Template | GeminiImage |
+| Request Template | GeminiMedia |
 | Authentication | API key stored in Other Account Settings |
 
 Successful image analysis, structured JSON parsing, and automatic form field population were demonstrated in December 2026.
